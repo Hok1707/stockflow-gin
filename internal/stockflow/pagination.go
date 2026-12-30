@@ -1,4 +1,4 @@
-package main
+package stockflow
 
 import (
 	"context"
@@ -91,40 +91,10 @@ func (h productHandler) listProductsPage(c *gin.Context) {
 		c.Error(err)
 		return
 	}
-	repo, ok := h.repo.(interface {
-		ListPage(context.Context, ProductListQuery) ([]Product, int, error)
-	})
-	if !ok {
-		c.Error(fmt.Errorf("repository does not support paginated product listing"))
-		return
-	}
-	items, total, err := repo.ListPage(c.Request.Context(), q)
+	items, total, err := h.repo.ListPage(c.Request.Context(), q)
 	if err != nil {
 		c.Error(err)
 		return
 	}
 	c.JSON(http.StatusOK, response{Success: true, Message: "Products retrieved successfully", Data: items, Total: &total, Meta: &pageMeta{q.Limit, q.Offset}})
-}
-
-// Keep the test repository behavior aligned with PostgreSQL pagination.
-func (memoryRepo) ListPage(_ context.Context, q ProductListQuery) ([]Product, int, error) {
-	productsMu.RLock()
-	defer productsMu.RUnlock()
-	filtered := make([]Product, 0, len(products))
-	needle := strings.ToLower(q.Search)
-	for _, p := range products {
-		if q.Active != nil && p.IsActive != *q.Active {
-			continue
-		}
-		if needle != "" && !strings.Contains(strings.ToLower(p.Name+" "+p.SKU+" "+p.Category), needle) {
-			continue
-		}
-		filtered = append(filtered, p)
-	}
-	total := len(filtered)
-	if q.Offset >= total {
-		return []Product{}, total, nil
-	}
-	end := min(q.Offset+q.Limit, total)
-	return filtered[q.Offset:end], total, nil
 }

@@ -1,9 +1,10 @@
-package main
+package stockflow
 
 import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 )
@@ -141,4 +142,27 @@ func (memoryRepo) Delete(_ context.Context, id int64) error {
 
 func (memoryRepo) Transfer(context.Context, TransferRequest) (InventoryTransfer, error) {
 	return InventoryTransfer{}, errors.New("test repository does not implement transfers")
+}
+
+func (memoryRepo) ListPage(_ context.Context, q ProductListQuery) ([]Product, int, error) {
+	productsMu.RLock()
+	defer productsMu.RUnlock()
+
+	filtered := make([]Product, 0, len(products))
+	needle := strings.ToLower(q.Search)
+	for _, p := range products {
+		if q.Active != nil && p.IsActive != *q.Active {
+			continue
+		}
+		if needle != "" && !strings.Contains(strings.ToLower(p.Name+" "+p.SKU+" "+p.Category), needle) {
+			continue
+		}
+		filtered = append(filtered, p)
+	}
+	total := len(filtered)
+	if q.Offset >= total {
+		return []Product{}, total, nil
+	}
+	end := min(q.Offset+q.Limit, total)
+	return filtered[q.Offset:end], total, nil
 }

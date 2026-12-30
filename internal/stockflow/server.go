@@ -1,17 +1,13 @@
-package main
+package stockflow
 
 import (
 	"context"
 	"encoding/json"
 	"errors"
-	"log"
 	"net/http"
 	"os"
-	"os/signal"
-
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -117,7 +113,7 @@ func newRouter(repo ProductRepository) *gin.Engine {
 	return router
 }
 
-func run(ctx context.Context) error {
+func Run(ctx context.Context) error {
 	pool, err := openDatabase(ctx)
 	if err != nil {
 		return err
@@ -162,13 +158,5 @@ func run(ctx context.Context) error {
 			return err
 		}
 		return nil
-	}
-}
-
-func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-	if err := run(ctx); err != nil {
-		log.Fatal(err)
 	}
 }
